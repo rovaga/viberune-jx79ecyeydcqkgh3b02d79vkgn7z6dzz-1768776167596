@@ -88,7 +88,7 @@ export class RanchGame implements Game {
     // Large desert ground
     const groundGeometry = new THREE.PlaneGeometry(200, 200);
     const groundMaterial = new THREE.MeshStandardMaterial({
-      color: 0xd2b48c, // Tan desert color
+      color: 0x228b22, // Green color
       roughness: 0.9,
     });
     const ground = new THREE.Mesh(groundGeometry, groundMaterial);
