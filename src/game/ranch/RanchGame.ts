@@ -79,9 +79,9 @@ export class RanchGame implements Game {
     directional.shadow.mapSize.height = 2048;
     this.engine.scene.add(directional);
 
-    // Desert sky color
-    this.engine.scene.background = new THREE.Color(0xe0f2ff);
-    this.engine.scene.fog = new THREE.Fog(0xe0f2ff, 30, 100);
+    // Desert sky color - vibrant blue
+    this.engine.scene.background = new THREE.Color(0x87ceeb);
+    this.engine.scene.fog = new THREE.Fog(0x87ceeb, 30, 100);
   }
 
   private createDesertGround(): void {
