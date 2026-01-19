@@ -30,9 +30,16 @@ export class RanchGame implements Game {
   private chickens: Chicken[] = [];
   private livesUI: HTMLElement | null = null;
   private activeSpines: SpineData[] = [];
+  private raycaster: THREE.Raycaster;
+  private mouse: THREE.Vector2;
 
   constructor(engine: Engine) {
     this.engine = engine;
+
+    // Setup raycasting for touch/click detection
+    this.raycaster = new THREE.Raycaster();
+    this.mouse = new THREE.Vector2();
+    this.setupTouchClickHandlers();
 
     // Setup desert lighting (bright, warm sun)
     this.setupDesertLighting();
@@ -231,6 +238,78 @@ export class RanchGame implements Game {
     }
   }
 
+  private setupTouchClickHandlers(): void {
+    const canvas = this.engine.renderer.domElement;
+    
+    // Handle mouse clicks
+    canvas.addEventListener('click', (event) => {
+      this.handleTouchClick(event.clientX, event.clientY);
+    });
+
+    // Handle touch events
+    canvas.addEventListener('touchstart', (event) => {
+      event.preventDefault();
+      if (event.touches.length > 0) {
+        const touch = event.touches[0];
+        this.handleTouchClick(touch.clientX, touch.clientY);
+      }
+    });
+  }
+
+  private handleTouchClick(clientX: number, clientY: number): void {
+    const canvas = this.engine.renderer.domElement;
+    const rect = canvas.getBoundingClientRect();
+    
+    // Convert screen coordinates to normalized device coordinates (-1 to +1)
+    this.mouse.x = ((clientX - rect.left) / rect.width) * 2 - 1;
+    this.mouse.y = -((clientY - rect.top) / rect.height) * 2 + 1;
+
+    // Update raycaster with camera and mouse position
+    this.raycaster.setFromCamera(this.mouse, this.engine.camera);
+
+    // Collect all animal meshes for intersection testing
+    const animalMeshes: { mesh: THREE.Object3D; animal: Horse | Cow | Chicken }[] = [];
+    
+    for (const horse of this.horses) {
+      animalMeshes.push({ mesh: horse.getMesh(), animal: horse });
+    }
+    
+    for (const cow of this.cows) {
+      animalMeshes.push({ mesh: cow.getMesh(), animal: cow });
+    }
+    
+    for (const chicken of this.chickens) {
+      animalMeshes.push({ mesh: chicken.getMesh(), animal: chicken });
+    }
+
+    // Find intersections
+    const intersects = this.raycaster.intersectObjects(
+      animalMeshes.map(item => item.mesh),
+      true // Check children too
+    );
+
+    if (intersects.length > 0) {
+      // Find which animal was clicked by traversing up the object hierarchy
+      const clickedObject = intersects[0].object;
+      
+      // Traverse up to find the root animal group
+      let currentObject: THREE.Object3D | null = clickedObject;
+      while (currentObject) {
+        // Check if this object is one of our animal meshes
+        for (const item of animalMeshes) {
+          if (item.mesh === currentObject) {
+            // Toggle follow state
+            const wasFollowing = item.animal.getIsFollowing();
+            item.animal.setFollowing(!wasFollowing);
+            console.log(`[RanchGame] ${item.animal.constructor.name} follow: ${!wasFollowing}`);
+            return;
+          }
+        }
+        currentObject = currentObject.parent;
+      }
+    }
+  }
+
   private setupLivesUI(): void {
     // Create lives display
     this.livesUI = document.createElement('div');
@@ -335,17 +414,31 @@ export class RanchGame implements Game {
       }
     }
 
-    // Update animals
+    // Update animals (pass player position for following animals)
+    const playerPos = this.player.getPosition();
+    
     for (const horse of this.horses) {
-      horse.update(deltaTime);
+      if (horse.getIsFollowing()) {
+        horse.update(deltaTime, playerPos);
+      } else {
+        horse.update(deltaTime);
+      }
     }
 
     for (const cow of this.cows) {
-      cow.update(deltaTime);
+      if (cow.getIsFollowing()) {
+        cow.update(deltaTime, playerPos);
+      } else {
+        cow.update(deltaTime);
+      }
     }
 
     for (const chicken of this.chickens) {
-      chicken.update(deltaTime);
+      if (chicken.getIsFollowing()) {
+        chicken.update(deltaTime, playerPos);
+      } else {
+        chicken.update(deltaTime);
+      }
     }
   }
 

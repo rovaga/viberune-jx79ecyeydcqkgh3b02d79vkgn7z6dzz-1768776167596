@@ -21,6 +21,8 @@ export class Cow {
   private position: THREE.Vector3;
   private wanderDirection: number = 0;
   private wanderTimer: number = 0;
+  private isFollowing: boolean = false;
+  private followTarget: THREE.Vector3 | null = null;
 
   constructor(engine: Engine, config: CowConfig) {
     this.engine = engine;
@@ -113,27 +115,50 @@ export class Cow {
     console.log(`[Cow] Created at`, config.position);
   }
 
-  update(deltaTime: number): void {
-    // Wander behavior (slower than horses)
-    this.wanderTimer += deltaTime;
-    
-    if (this.wanderTimer > 4 + Math.random() * 5) {
-      // Change direction randomly
-      this.wanderDirection = Math.random() * Math.PI * 2;
-      this.wanderTimer = 0;
+  update(deltaTime: number, followTarget?: THREE.Vector3): void {
+    // Update follow target if provided
+    if (followTarget) {
+      this.followTarget = followTarget.clone();
     }
 
-    // Move in wander direction (slower than horses)
-    const speed = 0.01;
-    this.position.x += Math.sin(this.wanderDirection) * speed;
-    this.position.z += Math.cos(this.wanderDirection) * speed;
+    if (this.isFollowing && this.followTarget) {
+      // Follow behavior: move towards target
+      const direction = new THREE.Vector3();
+      direction.subVectors(this.followTarget, this.position);
+      direction.y = 0; // Keep on ground level
+      
+      const distance = direction.length();
+      
+      if (distance > 0.5) {
+        // Move towards target
+        direction.normalize();
+        const followSpeed = 0.015; // Slightly faster when following
+        this.position.x += direction.x * followSpeed;
+        this.position.z += direction.z * followSpeed;
+        this.wanderDirection = Math.atan2(direction.x, direction.z);
+      }
+    } else {
+      // Wander behavior (slower than horses)
+      this.wanderTimer += deltaTime;
+      
+      if (this.wanderTimer > 4 + Math.random() * 5) {
+        // Change direction randomly
+        this.wanderDirection = Math.random() * Math.PI * 2;
+        this.wanderTimer = 0;
+      }
 
-    // Keep within bounds
-    const maxDistance = 80;
-    const distanceFromOrigin = Math.sqrt(this.position.x ** 2 + this.position.z ** 2);
-    if (distanceFromOrigin > maxDistance) {
-      // Turn back towards center
-      this.wanderDirection = Math.atan2(-this.position.x, -this.position.z);
+      // Move in wander direction (slower than horses)
+      const speed = 0.01;
+      this.position.x += Math.sin(this.wanderDirection) * speed;
+      this.position.z += Math.cos(this.wanderDirection) * speed;
+
+      // Keep within bounds
+      const maxDistance = 80;
+      const distanceFromOrigin = Math.sqrt(this.position.x ** 2 + this.position.z ** 2);
+      if (distanceFromOrigin > maxDistance) {
+        // Turn back towards center
+        this.wanderDirection = Math.atan2(-this.position.x, -this.position.z);
+      }
     }
 
     // Update mesh position (keep y at 0.35 so feet touch ground)
@@ -149,6 +174,25 @@ export class Cow {
 
     // Animate tail (swishing)
     this.tail.rotation.x = Math.PI / 3 + Math.sin(Date.now() * 0.003) * 0.2;
+  }
+
+  setFollowing(following: boolean): void {
+    this.isFollowing = following;
+    if (!following) {
+      this.followTarget = null;
+    }
+  }
+
+  getIsFollowing(): boolean {
+    return this.isFollowing;
+  }
+
+  getMesh(): THREE.Group {
+    return this.mesh;
+  }
+
+  getPosition(): THREE.Vector3 {
+    return this.position.clone();
   }
 
   dispose(): void {
